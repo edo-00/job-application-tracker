@@ -24,3 +24,7 @@ yarn-error.log*
 
 # local artifacts
 .git copy/
+
+# backend
+server/node_modules/
+server/jobs.db

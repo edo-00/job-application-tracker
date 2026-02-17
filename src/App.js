@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import './App.css';
-import { loadJobs, saveJobs } from './utils/storage';
+import { loadJobs, createJob, updateJob, deleteJob } from './utils/storage';
 import StatsBar from './components/StatsBar';
 import SearchFilter from './components/SearchFilter';
 import JobList from './components/JobList';
@@ -12,7 +12,7 @@ function generateId() {
 }
 
 export default function App() {
-  const [jobs, setJobs] = useState(() => loadJobs());
+  const [jobs, setJobs] = useState([]);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
@@ -23,21 +23,22 @@ export default function App() {
   );
 
   useEffect(() => {
+    loadJobs().then(setJobs).catch(console.error);
+  }, []);
+
+  useEffect(() => {
     document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
     localStorage.setItem('jobtracker_theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
-  const persist = (updated) => {
-    setJobs(updated);
-    saveJobs(updated);
-  };
-
-  const handleSave = (form) => {
+  const handleSave = async (form) => {
     if (editingJob) {
-      persist(jobs.map((j) => (j.id === editingJob.id ? { ...editingJob, ...form } : j)));
+      const updated = await updateJob(editingJob.id, { ...editingJob, ...form });
+      setJobs((prev) => prev.map((j) => (j.id === editingJob.id ? updated : j)));
     } else {
       const newJob = { ...form, id: generateId(), createdAt: new Date().toISOString() };
-      persist([newJob, ...jobs]);
+      await createJob(newJob);
+      setJobs((prev) => [newJob, ...prev]);
     }
     setModalOpen(false);
     setEditingJob(null);
@@ -48,14 +49,17 @@ export default function App() {
     setModalOpen(true);
   };
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (window.confirm('Delete this job application?')) {
-      persist(jobs.filter((j) => j.id !== id));
+      await deleteJob(id);
+      setJobs((prev) => prev.filter((j) => j.id !== id));
     }
   };
 
-  const handleStatusChange = (id, newStatus) => {
-    persist(jobs.map((j) => (j.id === id ? { ...j, status: newStatus } : j)));
+  const handleStatusChange = async (id, newStatus) => {
+    const job = jobs.find((j) => j.id === id);
+    const updated = await updateJob(id, { ...job, status: newStatus });
+    setJobs((prev) => prev.map((j) => (j.id === id ? updated : j)));
   };
 
   const handleClose = () => {
